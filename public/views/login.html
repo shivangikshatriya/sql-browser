@@ -1,0 +1,94 @@
+<!-- ── Login View ──────────────────────────────────────────────────────────── -->
+<div class="auth-bg d-flex align-items-center justify-content-center min-vh-100">
+
+  <div style="position:fixed;top:1rem;right:1rem;z-index:10;">
+    <button class="btn btn-sm btn-outline-info" ng-click="toggleTheme()" title="Toggle light/dark theme">
+      <i class="fas" ng-class="themeMode === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
+      {{ themeMode === 'dark' ? 'Light' : 'Dark' }}
+    </button>
+  </div>
+
+  <!-- Animated background grid -->
+  <div class="bg-grid"></div>
+
+  <div class="auth-card card shadow-lg" style="width:420px;">
+
+    <!-- Card Header -->
+    <div class="card-header text-center py-4 auth-card-header">
+      <div class="brand-icon mb-2">
+        <i class="fas fa-database fa-3x text-primary"></i>
+      </div>
+      <h4 class="mb-0 text-white fw-bold">MySQL Browser</h4>
+      <small class="text-muted">Read-Only Database Explorer</small>
+    </div>
+
+    <!-- Card Body -->
+    <div class="card-body p-4">
+      <form name="loginForm" ng-submit="login()" novalidate autocomplete="off">
+
+        <!-- Email -->
+        <div class="form-group">
+          <label class="form-label text-light">
+            <i class="fas fa-envelope fa-sm mr-1 text-primary"></i> Email
+          </label>
+          <input type="email"
+                 class="form-control bg-dark text-light border-secondary"
+                 ng-class="{'is-invalid': loginForm.$submitted && !credentials.username}"
+                 ng-model="credentials.username"
+               placeholder="xyz@bajajfinserv.in"
+                 autofocus
+                 required>
+        </div>
+
+        <!-- Password -->
+        <div class="form-group">
+          <label class="form-label text-light">
+            <i class="fas fa-lock fa-sm mr-1 text-primary"></i> Password
+          </label>
+          <div class="input-group">
+            <input type="{{ showPassword ? 'text' : 'password' }}"
+                   class="form-control bg-dark text-light border-secondary"
+                   ng-class="{'is-invalid': loginForm.$submitted && !credentials.password}"
+                   ng-model="credentials.password"
+                   placeholder="Enter password"
+                   required>
+            <div class="input-group-append">
+              <button type="button"
+                      class="btn btn-outline-secondary"
+                      ng-click="showPassword = !showPassword"
+                      tabindex="-1">
+                <i class="fas" ng-class="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error alert -->
+        <div class="alert alert-danger py-2 mb-3" ng-show="errorMessage">
+          <i class="fas fa-exclamation-circle mr-1"></i> {{ errorMessage }}
+        </div>
+
+        <!-- Submit -->
+        <button type="submit"
+                class="btn btn-primary btn-block"
+                ng-disabled="isLoading">
+          <span ng-show="!isLoading">
+            <i class="fas fa-sign-in-alt mr-1"></i> Sign In
+          </span>
+          <span ng-show="isLoading">
+            <span class="spinner-border spinner-border-sm mr-1"></span> Authenticating…
+          </span>
+        </button>
+
+      </form>
+    </div>
+
+    <!-- Card Footer -->
+    <div class="card-footer text-center py-2">
+      <small class="text-muted">
+        Use your Bajaj Finserv email credentials to sign in.
+      </small>
+    </div>
+
+  </div>
+</div>

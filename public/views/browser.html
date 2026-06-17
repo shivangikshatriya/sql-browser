@@ -1,0 +1,578 @@
+<!-- ── MySQL Workbench-Style Browser ──────────────────────────────────────── -->
+<div class="workbench-wrapper" ng-controller="BrowserController">
+
+  <!-- ═══════════════════  TOP NAV  ════════════════════════════════════════ -->
+  <nav class="workbench-nav navbar navbar-dark navbar-expand">
+    <!-- Brand -->
+    <span class="navbar-brand py-0">
+      <i class="fas fa-database text-primary mr-2"></i>
+      <strong>MySQL Browser</strong>
+    </span>
+
+    <!-- Connection badge -->
+    <span class="nav-conn-badge">
+      <i class="fas fa-circle text-success" style="font-size:8px;vertical-align:middle;"></i>
+      &nbsp;{{ connectionInfo.user }}@{{ connectionInfo.host }}:{{ connectionInfo.port }}
+      <span ng-show="connectionInfo.database"> / <strong>{{ connectionInfo.database }}</strong></span>
+    </span>
+
+    <!-- Right controls -->
+    <div class="ml-auto d-flex align-items-center">
+      <button class="btn btn-sm btn-outline-info mr-2"
+              ng-click="toggleTheme()"
+              title="Toggle light/dark theme">
+        <i class="fas" ng-class="themeMode === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
+        {{ themeMode === 'dark' ? 'Light' : 'Dark' }}
+      </button>
+      <div class="nav-user dropdown mr-3">
+        <button class="btn btn-link nav-profile-btn dropdown-toggle p-0"
+                type="button"
+                id="profileMenuBtn"
+                data-toggle="dropdown"
+                aria-haspopup="true"
+                aria-expanded="false"
+                title="View profile details">
+                  <i class="fas fa-user-circle text-primary"></i>
+        </button>
+        <div class="dropdown-menu dropdown-menu-right profile-dropdown" aria-labelledby="profileMenuBtn">
+          <div class="dropdown-item-text">
+            <div class="small text-muted">Email</div>
+            <div class="font-weight-bold profile-value">{{ appUser.username }}</div>
+          </div>
+          <div class="dropdown-divider"></div>
+          <div class="dropdown-item-text">
+            <div class="small text-muted">Role</div>
+            <div class="font-weight-bold profile-value">{{ (appUser && appUser.role === 'admin') ? 'Admin' : 'User' }}</div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-outline-warning mr-2" ng-click="disconnect()" title="Disconnect from database">
+        <i class="fas fa-unlink"></i> Disconnect
+      </button>
+      <button class="btn btn-sm btn-outline-danger" ng-click="logout()" title="Logout from application">
+        <i class="fas fa-sign-out-alt"></i> Logout
+      </button>
+    </div>
+  </nav>
+
+  <!-- ═══════════════════  BODY  ═══════════════════════════════════════════ -->
+  <div class="workbench-body">
+
+    <!-- ─────────────  LEFT SIDEBAR  ──────────────────────────────────────── -->
+    <div class="sidebar">
+
+      <!-- Sidebar toolbar -->
+      <div class="sidebar-toolbar">
+        <div class="input-group input-group-sm mb-1">
+          <div class="input-group-prepend">
+            <span class="input-group-text sidebar-input-addon">
+              <i class="fas fa-search fa-xs text-muted"></i>
+            </span>
+          </div>
+          <input type="text"
+                 class="form-control form-control-sm sidebar-search-input"
+                 placeholder="Filter…"
+                 ng-model="dbFilter">
+        </div>
+        <button class="btn btn-xs btn-outline-secondary w-100"
+                ng-click="loadDatabases()"
+                ng-disabled="loadingDatabases">
+          <i class="fas fa-sync-alt fa-xs" ng-class="{'fa-spin': loadingDatabases}"></i>
+          Refresh
+        </button>
+      </div>
+
+      <!-- Database / Table tree -->
+      <div class="sidebar-tree">
+
+        <div ng-show="loadingDatabases" class="sidebar-loading">
+          <span class="spinner-border spinner-border-sm text-primary"></span>
+          <small class="ml-1 text-muted">Loading…</small>
+        </div>
+
+        <!-- Each database -->
+        <div ng-repeat="db in databases | filter:{name: dbFilter}" class="tree-db-group">
+
+          <!-- Database row -->
+          <div class="tree-db"
+               ng-click="toggleDatabase(db)"
+              ng-class="{active: db.name === activeDb}"
+              ng-mouseenter="db._hovered = true"
+              ng-mouseleave="db._hovered = false"
+              title="{{ db.name }}">
+            <i class="fas fa-fw fa-xs mr-1"
+              ng-class="db.expanded ? 'fa-chevron-down text-muted' : 'fa-chevron-right text-muted'"></i>
+            <i class="fas fa-database fa-sm text-warning mr-1"></i>
+            <span class="db-name">{{ db.name }}</span>
+            <i ng-show="db.loading"
+               class="fas fa-circle-notch fa-spin fa-xs text-muted ml-auto"></i>
+            <i ng-show="!db.loading && db.error"
+              class="fas fa-exclamation-triangle fa-xs text-danger ml-auto"
+              title="{{ db.error }}"></i>
+            <div class="tree-db-actions" ng-show="db._hovered && !db.loading && !db.error">
+              <button class="action-btn" ng-click="showDbInfo(db); $event.stopPropagation()" title="Database info">
+                <i class="fas fa-info-circle"></i>
+              </button>
+              <button class="action-btn" ng-click="showDbTables(db); $event.stopPropagation()" title="View tables">
+                <i class="fas fa-table"></i>
+              </button>
+            </div>
+          </div>
+
+            <div class="tree-db-error" ng-show="db.error && !db.loading">
+            <small>
+              <i class="fas fa-times-circle fa-xs mr-1"></i>{{ db.error }}
+            </small>
+           </div>
+
+           <!-- Tables under this database -->
+           <div ng-show="db.expanded" class="tree-tables">
+
+            <div class="tree-section-label">
+              <i class="fas fa-table fa-xs mr-1"></i>
+              Tables ({{ db.tables.length }})
+            </div>
+
+            <div class="tree-table"
+                 ng-repeat="tbl in db.tables"
+                 ng-click="selectTable(db, tbl)"
+                 ng-mouseenter="tbl._hovered = true"
+                 ng-mouseleave="tbl._hovered = false"
+                 ng-class="{selected: selectedTable === tbl.name && activeDb === db.name}"
+                title="Click to inspect">
+              <i class="fas fa-fw fa-table fa-xs"
+                 ng-class="tbl.type === 'VIEW' ? 'text-purple' : 'text-info'"
+                 style="margin-right:4px;"></i>
+              <span class="tbl-name">{{ tbl.name }}</span>
+              <span class="tbl-rows text-muted ml-auto" ng-show="tbl.rows">
+                <small>~{{ tbl.rows | number }}</small>
+              </span>
+              <div class="tree-table-actions" ng-show="tbl._hovered">
+                <button class="action-btn" ng-click="showTableInfo(db, tbl); $event.stopPropagation()" title="Column info">
+                  <i class="fas fa-info-circle"></i>
+                </button>
+                <button class="action-btn" ng-click="previewTable(db, tbl); $event.stopPropagation()" title="Preview data">
+                  <i class="fas fa-table"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="tree-empty" ng-show="db.tables.length === 0 && !db.loading">
+              <small class="text-muted">No tables</small>
+            </div>
+          </div>
+
+        </div><!-- /ng-repeat databases -->
+
+        <div class="sidebar-empty" ng-show="databases.length === 0 && !loadingDatabases">
+          <i class="fas fa-database fa-2x text-muted d-block mb-2"></i>
+          <small class="text-muted">No databases found</small>
+        </div>
+
+      </div><!-- /sidebar-tree -->
+
+      <!-- Column inspector panel -->
+      <div class="col-inspector" ng-show="tableColumns.length > 0">
+        <div class="col-inspector-header">
+          <i class="fas fa-columns fa-xs mr-1 text-info"></i>
+          <span class="text-truncate" title="{{ activeDb }}.{{ selectedTable }}">
+            {{ activeDb }}.{{ selectedTable }}
+          </span>
+        </div>
+        <div class="col-inspector-list">
+          <div class="col-row" ng-repeat="col in tableColumns">
+            <span class="col-key-icon">
+              <i class="fas fa-xs"
+                 ng-class="col.key==='PRI' ? 'fa-key text-warning'
+                          : col.key==='UNI' ? 'fa-fingerprint text-info'
+                          : col.key==='MUL' ? 'fa-link text-secondary'
+                          : 'fa-circle text-muted'"></i>
+            </span>
+            <span class="col-name">{{ col.name }}</span>
+            <span class="col-type text-muted">{{ col.type }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /sidebar -->
+
+    <!-- ─────────────  MAIN EDITOR AREA  ──────────────────────────────────── -->
+    <div class="main-area" id="mainArea">
+
+      <!-- Editor toolbar -->
+      <div class="editor-toolbar">
+        <button class="btn btn-sm btn-success"
+                ng-click="executeQuery()"
+                ng-disabled="isLoading"
+                title="Run query (Cmd+R / Ctrl+Enter / Ctrl+F5)">
+          <i class="fas fa-play fa-xs"></i>
+          <span ng-show="!isLoading"> Run</span>
+          <span ng-show="isLoading"> Running…</span>
+          <kbd class="ml-1">Cmd+R</kbd>
+        </button>
+
+        <button class="btn btn-sm btn-secondary ml-1"
+                ng-click="clearEditor()"
+                title="Clear editor">
+          <i class="fas fa-eraser fa-xs"></i> Clear
+        </button>
+
+        <button class="btn btn-sm btn-secondary ml-1"
+                ng-click="formatSql()"
+                title="Uppercase SQL keywords">
+          <i class="fas fa-magic fa-xs"></i> Format
+        </button>
+
+        <button class="btn btn-sm btn-outline-warning ml-1"
+          ng-if="appUser && appUser.role === 'admin'"
+          ng-click="undoLastQuery()"
+          ng-disabled="isLoading || !canUndo()"
+          title="Undo last successful UPDATE">
+          <i class="fas fa-undo fa-xs"></i> Undo Last
+        </button>
+
+        <button class="btn btn-sm btn-outline-info ml-1"
+          ng-if="appUser && appUser.role === 'admin'"
+          ng-click="redoLastQuery()"
+          ng-disabled="isLoading || !canRedo()"
+          title="Redo last undone action">
+          <i class="fas fa-redo fa-xs"></i> Redo
+        </button>
+
+        <div class="separator-v"></div>
+        <label class="mb-0 mr-1 text-muted small" style="white-space:nowrap;">Page Size:</label>
+        <select class="form-control form-control-sm toolbar-limit-select"
+          ng-model="rowLimit"
+          ng-change="onRowLimitChange()"
+          ng-options="opt.value as opt.label for opt in rowLimitOptions"
+          title="Rows per page for server pagination">
+        </select>
+
+        <!-- Right-side query stats -->
+        <div class="ml-auto d-flex align-items-center">
+          <span class="small text-muted mr-2"
+                ng-show="queryResult && !isLoading">
+            <i class="fas fa-check-circle text-success fa-xs"></i>
+            {{ queryResult.rowCount | number }} row(s)
+            <span class="text-warning ml-1" ng-show="queryResult.truncated">
+              (more pages available)
+            </span>
+            <span class="text-muted ml-1" ng-show="queryResult.paginated">
+              [Page {{ queryResult.page }} / {{ queryResult.totalPages }} | Rows/page {{ queryResult.pageSize }} | Total {{ queryResult.totalRows | number }}]
+            </span>
+            &nbsp;|&nbsp; {{ executionTime }}ms
+          </span>
+        </div>
+      </div><!-- /editor-toolbar -->
+
+      <!-- SQL editor (CodeMirror) -->
+      <div class="editor-wrapper" ng-style="{'height': editorHeight + 'px'}">
+        <textarea id="sqlTextarea" placeholder="SELECT * FROM table_name;"></textarea>
+      </div>
+
+      <div class="editor-resize-handle"
+           ng-mousedown="startResultsResize($event)"
+           title="Drag to resize results panel"></div>
+
+      <!-- ── Results area ── -->
+      <div class="results-area">
+
+        <!-- Tab bar -->
+        <ul class="nav nav-tabs results-tabs">
+          <li class="nav-item">
+            <a href="" class="nav-link"
+               ng-class="{active: activeTab === 'results'}"
+               ng-click="activeTab = 'results'">
+              <i class="fas fa-table fa-xs mr-1"></i> Results
+              <span class="badge badge-secondary ml-1"
+                    ng-show="queryResult && queryResult.rowCount > 0">
+                {{ queryResult.rowCount }}
+              </span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="" class="nav-link"
+               ng-class="{active: activeTab === 'messages'}"
+               ng-click="activeTab = 'messages'">
+              <i class="fas fa-terminal fa-xs mr-1"></i> Messages
+            </a>
+          </li>
+          <li class="nav-item" ng-show="tableColumns.length > 0">
+            <a href="" class="nav-link"
+               ng-class="{active: activeTab === 'columns'}"
+               ng-click="activeTab = 'columns'">
+              <i class="fas fa-columns fa-xs mr-1"></i> Columns
+            </a>
+          </li>
+          <li class="nav-item">
+            <a href="" class="nav-link"
+               ng-class="{active: activeTab === 'activity'}"
+               ng-click="openActivityTab()">
+              <i class="fas fa-history fa-xs mr-1"></i> Activity
+            </a>
+          </li>
+        </ul>
+
+        <!-- ── Results Tab ───────────────────────────────────────────────── -->
+        <div class="results-content" ng-show="activeTab === 'results'">
+
+          <!-- Loading spinner -->
+          <div class="results-loading" ng-show="isLoading">
+            <div class="spinner-border text-primary mb-2"></div>
+            <p class="text-muted">Executing query…</p>
+          </div>
+
+          <!-- Blocked / error message -->
+          <div class="alert alert-danger m-2 py-2" ng-show="queryError && !isLoading">
+            <i class="fas fa-exclamation-circle mr-1"></i>
+            <strong>Error:</strong> {{ queryError }}
+          </div>
+
+          <!-- Idle empty state -->
+          <div class="results-empty" ng-show="!queryResult && !isLoading && !queryError">
+            <i class="fas fa-terminal fa-3x text-muted mb-3 d-block"></i>
+            <p class="text-muted mb-1">
+              Write a <strong>SELECT</strong> query and press
+              <kbd>Cmd+R</kbd> or click <strong>Run</strong>
+            </p>
+            <p class="text-muted small">
+              <i class="fas fa-ban text-danger mr-1"></i>
+              INSERT, DELETE, DROP and all write operations except admin-only UPDATE are <strong>disabled</strong>.
+            </p>
+          </div>
+
+          <!-- Data table -->
+          <div class="table-scroll-wrapper" ng-show="queryResult && !isLoading && !queryError">
+            <div class="d-flex align-items-center p-2 border-bottom bg-transparent"
+                 ng-show="queryResult.rows.length > 0">
+              <div class="d-flex align-items-center" ng-show="queryResult.paginated">
+                <button class="btn btn-sm btn-outline-secondary mr-2"
+                        ng-click="firstPage()"
+                        ng-disabled="isLoading || queryResult.page <= 1"
+                        title="First page">
+                  <i class="fas fa-angle-double-left fa-xs mr-1"></i>
+                  First
+                </button>
+                <button class="btn btn-sm btn-outline-secondary mr-2"
+                        ng-click="prevPage()"
+                        ng-disabled="isLoading || !queryResult.hasPrevPage"
+                        title="Previous page">
+                  <i class="fas fa-chevron-left fa-xs mr-1"></i>
+                  Prev
+                </button>
+                <span class="small text-muted">
+                  Page {{ queryResult.page }} of {{ queryResult.totalPages }}
+                </span>
+                <form class="form-inline ml-2" ng-submit="goToPage()">
+                  <input type="number"
+                         min="1"
+                         max="{{ queryResult.totalPages }}"
+                         class="form-control form-control-sm"
+                         style="width: 90px;"
+                         ng-model="jumpToPage"
+                         placeholder="Page #"
+                         title="Jump to page" />
+                  <button type="submit"
+                          class="btn btn-sm btn-outline-secondary ml-1"
+                          ng-disabled="isLoading"
+                          title="Go to page">
+                    Go
+                  </button>
+                </form>
+                <button class="btn btn-sm btn-outline-secondary ml-2"
+                        ng-click="nextPage()"
+                        ng-disabled="isLoading || !queryResult.hasNextPage"
+                        title="Next page">
+                  Next
+                  <i class="fas fa-chevron-right fa-xs ml-1"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-secondary ml-2"
+                        ng-click="lastPage()"
+                        ng-disabled="isLoading || queryResult.page >= queryResult.totalPages"
+                        title="Last page">
+                  Last
+                  <i class="fas fa-angle-double-right fa-xs ml-1"></i>
+                </button>
+              </div>
+              <div class="ml-auto">
+                <div class="btn-group btn-group-sm">
+                  <button type="button"
+                          class="btn btn-outline-secondary dropdown-toggle"
+                          data-toggle="dropdown"
+                          aria-haspopup="true"
+                          aria-expanded="false"
+                          title="Export results">
+                    <i class="fas fa-file-csv fa-xs mr-1"></i>
+                    Export
+                  </button>
+                  <div class="dropdown-menu dropdown-menu-right">
+                    <button class="dropdown-item"
+                            type="button"
+                            ng-click="exportCurrentPageCsv()">
+                      Current Page
+                    </button>
+                    <button class="dropdown-item"
+                            type="button"
+                            ng-click="exportAllRowsCsv()">
+                      All Rows
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <table class="table table-sm table-bordered results-table">
+              <thead>
+                <tr>
+                  <th class="rn-col text-muted">#</th>
+                  <th ng-repeat="col in queryResult.columns"
+                      class="sortable-th"
+                      ng-click="sortResults(col)">
+                    {{ col }}
+                    <i class="fas fa-sort fa-xs text-muted ml-1"
+                       ng-show="sortCol !== col"></i>
+                    <i class="fas fa-sort-up fa-xs text-primary ml-1"
+                       ng-show="sortCol === col && !sortReverse"></i>
+                    <i class="fas fa-sort-down fa-xs text-primary ml-1"
+                       ng-show="sortCol === col && sortReverse"></i>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr ng-repeat="row in queryResult.rows
+                               | orderBy:sortCol:sortReverse
+                               | limitTo:displayLimit">
+                  <td class="rn-col text-muted">{{ (queryResult.paginated ? ((queryResult.page - 1) * queryResult.pageSize) : 0) + $index + 1 }}</td>
+                  <td ng-repeat="col in queryResult.columns"
+                      class="data-cell"
+                      title="{{ row[col] }}">
+                    <span ng-show="row[col] !== null && row[col] !== undefined">{{ row[col] }}</span>
+                    <span ng-show="row[col] === null || row[col] === undefined"
+                          class="null-badge">NULL</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Load-more row -->
+            <div class="text-center p-2 border-top"
+                 ng-show="queryResult.rows.length > displayLimit">
+              <button class="btn btn-sm btn-outline-secondary"
+                      ng-click="displayLimit = displayLimit + 200">
+                <i class="fas fa-angle-double-down fa-xs mr-1"></i>
+                Load 200 more
+                ({{ queryResult.rows.length - displayLimit }} remaining)
+              </button>
+            </div>
+          </div>
+
+        </div><!-- /Results tab -->
+
+        <!-- ── Messages Tab ──────────────────────────────────────────────── -->
+        <div class="results-content messages-tab" ng-show="activeTab === 'messages'">
+          <pre class="msg-pre" ng-show="queryMessage">{{ queryMessage }}</pre>
+          <div class="results-empty" ng-show="!queryMessage">
+            <i class="fas fa-info-circle fa-2x text-muted mb-2 d-block"></i>
+            <small class="text-muted">No messages yet</small>
+          </div>
+        </div>
+
+        <!-- ── Columns Tab ───────────────────────────────────────────────── -->
+        <div class="results-content" ng-show="activeTab === 'columns'">
+          <table class="table table-sm table-bordered results-table"
+                 ng-show="tableColumns.length > 0">
+            <thead>
+              <tr>
+                <th>Column</th>
+                <th>Type</th>
+                <th>Nullable</th>
+                <th>Key</th>
+                <th>Default</th>
+                <th>Extra</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr ng-repeat="col in tableColumns">
+                <td><strong>{{ col.name }}</strong></td>
+                <td class="text-info">{{ col.type }}</td>
+                <td>
+                  <span class="badge"
+                        ng-class="col.nullable === 'YES' ? 'badge-warning' : 'badge-secondary'">
+                    {{ col.nullable }}
+                  </span>
+                </td>
+                <td>
+                  <span ng-show="col.key === 'PRI'" class="badge badge-warning">PRI</span>
+                  <span ng-show="col.key === 'UNI'" class="badge badge-info">UNI</span>
+                  <span ng-show="col.key === 'MUL'" class="badge badge-secondary">MUL</span>
+                </td>
+                <td class="text-muted">{{ col.default !== null ? col.default : '—' }}</td>
+                <td class="text-muted">{{ col.extra || '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ── Activity Tab ─────────────────────────────────────────────── -->
+        <div class="results-content activity-content-simple" ng-show="activeTab === 'activity'">
+          <div class="results-loading" ng-show="historyLoading">
+            <div class="spinner-border text-primary mb-2"></div>
+            <p class="text-muted">Loading activity history…</p>
+          </div>
+
+          <div class="alert alert-danger m-2 py-2" ng-show="historyError && !historyLoading">
+            <i class="fas fa-exclamation-circle mr-1"></i>
+            <strong>Error:</strong> {{ historyError }}
+          </div>
+
+          <div class="results-empty" ng-show="!historyLoading && !historyError && activityHistory.length === 0">
+            <i class="fas fa-history fa-2x text-muted mb-2 d-block"></i>
+            <small class="text-muted">No activity found yet.</small>
+          </div>
+
+          <div class="p-2" ng-show="!historyLoading && !historyError && activityHistory.length > 0">
+            <table class="table table-sm table-bordered activity-history-table mb-0">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Query</th>
+                  <th>Execution Time</th>
+                  <th>User</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr ng-repeat="ev in activityHistory">
+                  <td class="text-nowrap">{{ ev.ts || '—' }}</td>
+                  <td class="activity-query-cell" title="{{ ev.sql || '' }}">{{ ev.sql || '—' }}</td>
+                  <td>{{ formatDuration(ev.durationMs) }}</td>
+                  <td>{{ ev.userRole || 'unknown (user)' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- /results-area -->
+    </div><!-- /main-area -->
+
+  </div><!-- /workbench-body -->
+
+  <!-- ═══════════════════  STATUS BAR  ════════════════════════════════════ -->
+  <div class="status-bar">
+    <span>
+      <i class="fas fa-info-circle fa-xs mr-1"></i>{{ statusMessage }}
+    </span>
+    <span>
+      <i class="fas fa-lock text-warning fa-xs mr-1"
+         ng-if="!appUser || appUser.role !== 'admin'"
+         title="Read-only mode"></i>
+      <i class="fas fa-user-shield text-info fa-xs mr-1"
+         ng-if="appUser && appUser.role === 'admin'"
+         title="Admin restricted write mode"></i>
+      {{ (appUser && appUser.role === 'admin') ? 'Admin Mode (Read + Update)' : 'Read-Only Mode' }} &nbsp;|&nbsp;
+      {{ appUser.username }} @ {{ connectionInfo.host }}:{{ connectionInfo.port }}
+      <span ng-show="connectionInfo.database"> / {{ connectionInfo.database }}</span>
+    </span>
+  </div>
+
+</div><!-- /workbench-wrapper -->

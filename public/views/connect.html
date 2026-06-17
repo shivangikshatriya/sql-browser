@@ -1,0 +1,156 @@
+<!-- ── Connect View ───────────────────────────────────────────────────────── -->
+<div class="auth-bg d-flex align-items-center justify-content-center min-vh-100">
+  <div class="bg-grid"></div>
+
+  <!-- Top-right logout -->
+  <div style="position:fixed;top:1rem;right:1rem;">
+    <button class="btn btn-sm btn-outline-info mr-2" ng-click="toggleTheme()" title="Toggle light/dark theme">
+      <i class="fas" ng-class="themeMode === 'dark' ? 'fa-sun' : 'fa-moon'"></i>
+      {{ themeMode === 'dark' ? 'Light' : 'Dark' }}
+    </button>
+    <span class="text-muted small mr-2">
+      <i class="fas fa-user-circle mr-1 text-primary"></i>{{ user.username }}
+    </span>
+    <button class="btn btn-sm btn-outline-danger" ng-click="logout()">
+      <i class="fas fa-sign-out-alt"></i> Logout
+    </button>
+  </div>
+
+  <div class="auth-card card shadow-lg" style="width:500px;">
+
+    <!-- Header -->
+    <div class="card-header text-center py-4 auth-card-header">
+      <i class="fas fa-plug fa-2x text-success mb-2"></i>
+      <h5 class="mb-0 text-white">Database Connection</h5>
+      <small class="text-muted">Connect to your MySQL server</small>
+    </div>
+
+    <div class="card-body p-4">
+
+      <!-- Mode toggle -->
+      <div class="btn-group btn-group-sm w-100 mb-4" role="group">
+        <button type="button"
+                class="btn"
+                ng-class="!useConnectionString ? 'btn-primary' : 'btn-outline-secondary'"
+                ng-click="useConnectionString = false">
+          <i class="fas fa-sliders-h mr-1"></i> Manual Fields
+        </button>
+        <button type="button"
+                class="btn"
+                ng-class="useConnectionString ? 'btn-primary' : 'btn-outline-secondary'"
+                ng-click="useConnectionString = true">
+          <i class="fas fa-link mr-1"></i> Connection String
+        </button>
+      </div>
+
+      <!-- ── Manual Fields ─────────────────────────────────────────────── -->
+      <div ng-show="!useConnectionString">
+        <div class="form-row">
+          <div class="form-group col-8">
+            <label class="text-light"><i class="fas fa-server fa-sm mr-1 text-primary"></i> Host</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary"
+                   ng-model="connection.host" placeholder="localhost">
+          </div>
+          <div class="form-group col-4">
+            <label class="text-light"><i class="fas fa-hashtag fa-sm mr-1 text-primary"></i> Port</label>
+            <input type="number" class="form-control bg-dark text-light border-secondary"
+                   ng-model="connection.port" placeholder="3306" min="1" max="65535">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group col-6">
+            <label class="text-light"><i class="fas fa-user fa-sm mr-1 text-primary"></i> Username</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary"
+                   ng-model="connection.user" placeholder="root" autocomplete="off">
+          </div>
+          <div class="form-group col-6">
+            <label class="text-light"><i class="fas fa-key fa-sm mr-1 text-primary"></i> Password</label>
+            <div class="input-group">
+              <input ng-type="showDbPassword ? 'text' : 'password'"
+                     class="form-control bg-dark text-light border-secondary"
+                     ng-model="connection.password" placeholder="(leave blank if none)"
+                     autocomplete="new-password">
+              <div class="input-group-append">
+                <button type="button" class="btn btn-outline-secondary" tabindex="-1"
+                        ng-click="showDbPassword = !showDbPassword">
+                  <i class="fas" ng-class="showDbPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="text-light">
+            <i class="fas fa-database fa-sm mr-1 text-primary"></i> Default Database
+            <small class="text-muted">(optional)</small>
+          </label>
+          <input type="text" class="form-control bg-dark text-light border-secondary"
+                 ng-model="connection.database" placeholder="e.g. my_database">
+        </div>
+
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="sslCheck" ng-model="connection.ssl">
+          <label class="form-check-label text-light" for="sslCheck">
+            <i class="fas fa-shield-alt fa-sm mr-1 text-warning"></i> Use SSL (skip certificate verification)
+          </label>
+        </div>
+      </div>
+
+      <!-- ── Connection String Mode ────────────────────────────────────── -->
+      <div ng-show="useConnectionString">
+        <div class="form-group">
+          <label class="text-light">
+            <i class="fas fa-terminal fa-sm mr-1 text-primary"></i> MySQL Connection String
+          </label>
+          <input type="text" class="form-control bg-dark text-light border-secondary"
+                 ng-model="connectionString"
+                 placeholder="mysql://user:password@host:3306/database"
+                 autocomplete="off">
+          <small class="form-text text-muted mt-1">
+            Format: <code class="text-info">mysql://user:pass@host:port/database</code>
+          </small>
+        </div>
+      </div>
+
+      <!-- Test / error feedback -->
+      <div class="alert alert-danger py-2 mb-3" ng-show="errorMessage">
+        <i class="fas fa-times-circle mr-1"></i> {{ errorMessage }}
+      </div>
+      <div class="alert py-2 mb-3"
+           ng-show="testResult"
+           ng-class="testResult.success ? 'alert-success' : 'alert-danger'">
+        <i class="fas mr-1"
+           ng-class="testResult.success ? 'fa-check-circle' : 'fa-times-circle'"></i>
+        {{ testResult.message || errorMessage }}
+      </div>
+
+      <!-- Action buttons -->
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-info flex-fill"
+                ng-click="testConnection()"
+                ng-disabled="isTesting || isLoading">
+          <span ng-show="!isTesting">
+            <i class="fas fa-vial mr-1"></i> Test Connection
+          </span>
+          <span ng-show="isTesting">
+            <span class="spinner-border spinner-border-sm mr-1"></span> Testing…
+          </span>
+        </button>
+
+        <button class="btn btn-success flex-fill"
+                ng-click="connect()"
+                ng-disabled="isLoading || isTesting">
+          <span ng-show="!isLoading">
+            <i class="fas fa-plug mr-1"></i> Connect
+          </span>
+          <span ng-show="isLoading">
+            <span class="spinner-border spinner-border-sm mr-1"></span> Connecting…
+          </span>
+        </button>
+      </div>
+
+    </div><!-- /card-body -->
+  </div>
+</div>
